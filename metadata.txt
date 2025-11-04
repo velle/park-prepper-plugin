@@ -1,0 +1,7 @@
+[general]
+name=Park Prepper
+description=QGIS plugin. Makes it easy to export and pack files for GMPark.
+version=0.1.0
+qgisMinimumVersion=3.28
+experimental=True
+

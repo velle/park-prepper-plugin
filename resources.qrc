@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/park_prepper">
+        <file>icon.png</file>
+    </qresource>
+</RCC>
