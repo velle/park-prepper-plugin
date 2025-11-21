@@ -3,14 +3,11 @@ from pathlib import Path
 import zipfile
 import shutil
 
-from qgis.PyQt.QtGui import QIcon  # optional
 from qgis.PyQt.QtWidgets import QAction, QMessageBox, QLineEdit
 from qgis.core import (
-    QgsMessageLog,
     Qgis,
     QgsProject,
     QgsVectorFileWriter,
-    QgsFeatureRequest,
     QgsVectorLayer,
 )
 
@@ -43,6 +40,9 @@ def _dump_layer(layer: QgsVectorLayer | str, dstdir: str) -> None:
     else:
         lyr = layer
 
+    if not isinstance(lyr, QgsVectorLayer):
+        raise TypeError(f"Layer {layername!r} is not a vector layer")
+
     layername = lyr.name()
 
     selected_ids = lyr.selectedFeatureIds()
@@ -55,21 +55,22 @@ def _dump_layer(layer: QgsVectorLayer | str, dstdir: str) -> None:
 
     shp_path = shpdir / f"{layername}.shp"
 
-    writer = QgsVectorFileWriter(
+    options = QgsVectorFileWriter.SaveVectorOptions()
+    options.driverName = "ESRI Shapefile"
+    options.fileEncoding = "UTF-8"
+    options.onlySelected = True
+
+
+    error, new_path = QgsVectorFileWriter.writeAsVectorFormatV2(
+        lyr,
         str(shp_path),
-        "UTF-8",
-        lyr.fields(),
-        lyr.wkbType(),
-        lyr.crs(),
+        prj.transformContext(),
+        options,
     )
 
-    if writer.hasError():
-        raise RuntimeError(f"Failed to create shapefile: {writer.errorMessage()}")
+    if error != QgsVectorFileWriter.NoError:
+        raise RuntimeError(f"Failed to create shapefile: {error}")
 
-    for feature in lyr.getFeatures(QgsFeatureRequest().setFilterFids(selected_ids)):
-        writer.addFeature(feature)
-
-    del writer  # flush
 
     zip_path = Path(dstdir) / f"{layername}.zip"
     if zip_path.exists():
@@ -113,6 +114,7 @@ class ParkPrepper:
         """
         Dump selected features from the currently active layer in QGIS.
         The destination directory is DST_ROOT / <text in line edit>.
+        To dump somewhere completely different, just set an absolute path.
         """
         layer = self.iface.activeLayer()
         if layer is None:
